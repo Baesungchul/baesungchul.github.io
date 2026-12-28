@@ -26,8 +26,10 @@ label,legend{display:block;font-weight:800;font-size:17px;margin-bottom:8px}
 fieldset{border:0}
 .f{margin-bottom:24px}
 #items legend{font-size:20px;font-weight:900;margin-bottom:0}
-textarea,input[type=date]{width:100%;border:1.5px solid #7d8ea6;border-radius:10px;font:inherit;background:#fff;color:inherit;-webkit-appearance:none;appearance:none}
+textarea,input[type=tel],input[type=date]{width:100%;border:1.5px solid #7d8ea6;border-radius:10px;font:inherit;background:#fff;color:inherit;-webkit-appearance:none;appearance:none}
 textarea{display:block;height:80px;padding:12px 14px;font-size:18px;line-height:1.4;resize:none}
+input[type=tel]{height:54px;padding:0 14px;font-size:18px}
+#memo{height:106px}
 input[type=date]{height:54px;min-width:0;padding:0 10px;font-size:16px}
 :focus-visible{outline:3px solid #4f9fdc;outline-offset:2px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
@@ -64,6 +66,7 @@ button,.btn{display:block;width:100%;border:0;border-radius:12px;font:inherit;fo
 
 <form id="form" novalidate>
   <div class="f"><label for="addr">주소</label><textarea id="addr" rows="2" maxlength="100" autocomplete="street-address" aria-describedby="h-addr e-addr"></textarea><p class="hint" id="h-addr">동·호수까지 적어 주세요</p><p class="err" id="e-addr" role="alert"></p></div>
+  <div class="f"><label for="tel">연락처</label><input type="tel" id="tel" maxlength="20" autocomplete="tel" aria-describedby="e-tel"><p class="err" id="e-tel" role="alert"></p></div>
   <div id="items"></div>
   <p class="err" id="e-items" role="alert"></p>
   <fieldset class="f"><legend>희망 날짜</legend>
@@ -74,6 +77,7 @@ button,.btn{display:block;width:100%;border:0;border-radius:12px;font:inherit;fo
     <p class="hint">비워 두면 상담 후 정합니다 · 설날·추석 연휴 휴무</p>
     <p class="err" id="e-date" role="alert"></p>
   </fieldset>
+  <div class="f"><label for="memo">기타 요구사항 (선택)</label><textarea id="memo" rows="3" maxlength="300"></textarea></div>
   <div class="sum"><span>예상 금액</span><b id="total" aria-live="polite"></b></div>
   <p class="hint">기종과 현장에 따라 추가금이 있을 수 있습니다</p>
   <a class="btn go" id="send" href="sms:01087857662">신청 문자 보내기</a>
@@ -217,8 +221,15 @@ function dateText(v) {
   return `${m}월 ${d}일 (${'일월화수목금토'[new Date(y, m - 1, d).getDay()]})`;
 }
 
+// 01012345678 → 010-1234-5678, 다른 형식은 적은 그대로 둔다
+function telText(v) {
+  return v.replace(/[\s.-]/g, '').replace(/^(01\d)(\d{3,4})(\d{4})$/, '$1-$2-$3');
+}
+
 function check() {
   const addr = $('addr').value.trim().replace(/\s+/g, ' ');
+  const tel = telText($('tel').value);
+  const memo = $('memo').value.trim();
   const picked = ITEMS.filter(i => i.qty);
   const d1 = $('date1').value;
   const d2 = $('date2').value;
@@ -226,6 +237,7 @@ function check() {
   const err2 = dateError(d2) || (d1 && d1 === d2 ? '1지망과 다른 날짜를 골라 주세요' : '');
   const errors = [
     ['addr', addr ? '' : '주소를 적어 주세요', $('addr')],
+    ['tel', !tel ? '연락처를 적어 주세요' : tel.replace(/\D/g, '').length < 9 ? '전화번호를 다시 확인해 주세요' : '', $('tel')],
     ['items', picked.length ? '' : '청소할 제품을 골라 주세요', document.querySelector('.step button:not(:disabled)')],
     ['date', err1 || err2, err1 ? $('date1') : $('date2')],
   ];
@@ -239,7 +251,8 @@ function check() {
   const lines = picked.map(i => i.ask ? `${i.name}: 상담` : `${i.name} ${i.qty}대: ${won(cost(i))}`);
   const dates = [d1, d2].filter(Boolean);
   const when = dates.length ? dates.map((d, i) => `희망 ${i + 1}지망: ${dateText(d)}`) : ['희망 날짜: 상담 후 결정'];
-  return ['[청소 예약 신청]', `주소: ${addr}`, ...lines, `예상 금액: ${totalText()}`, ...when].join('\n');
+  const extra = memo ? [`요구사항: ${memo}`] : [];
+  return ['[청소 예약 신청]', `주소: ${addr}`, `연락처: ${tel}`, ...lines, `예상 금액: ${totalText()}`, ...when, ...extra].join('\n');
 }
 
 // 링크를 직접 눌러 여는 방식이라야 휴대폰 브라우저가 문자 앱을 막지 않는다
@@ -265,7 +278,7 @@ function showDone() {
   $('done-h').focus({ preventScroll: true });
 }
 
-$('addr').addEventListener('input', () => { $('e-addr').textContent = ''; });
+['addr', 'tel'].forEach(id => $(id).addEventListener('input', () => { $('e-' + id).textContent = ''; }));
 ['date1', 'date2'].forEach(id => $(id).addEventListener('input', () => { $('e-date').textContent = ''; render(); }));
 $('back').addEventListener('click', () => { $('done').hidden = true; $('form').hidden = false; });
 </script>
